@@ -10,15 +10,18 @@ function create_pRFparams_02(action)
 
 % CB 18.10.2018 makes params.mat file for the pRF analysis
 % CB 07.12.2021 general edit on 
+% CB 21.04.2026 add stacking runs option (action = 2)
 
 %% set the paths
-subject = 'AlSapilot';
+subject = 'AnTo';
 group = 'SC';
-data = '/Volumes/extreme/Cerens_files/fMRI/Processed/Spatio_pRF/';
+data = '/Volumes/extreme/Cerens_files/fMRI/Spatiotopy_pRF/';
 mainpath = fullfile(data,group,subject);
 
 %% averageAllRun, averageOddRun, averageEvenRun
-averageType = 'Odd'; %'Even', 'Odd', 'All'
+do.average = 0;
+averageType = 'Odd'; %'Even', 'Odd', 'All', 'stacked'
+do.stack = 1;
 
 % average across runs, or even-odd runs?
 runNb = 7; % DaZo has 8 runs
@@ -42,7 +45,7 @@ switch action
         for iRun = 1:runNb
             
             % load images
-            matFileName = 'images_pRF';
+            matFileName = 'images_pRF_21042026';
             load(fullfile(mainpath,'Stimuli',matFileName), 'images');
             
             % save images into original_stimulus
@@ -135,41 +138,71 @@ switch action
             stimOrder(:, iRun) = temp.stimulus.seq;
         end
         
-        % find the averaging order
-        if strcmp(averageType, 'Even')
-            averageOrder = 2:2:7;
-        elseif strcmp(averageType, 'Odd')
-            averageOrder = 1:2:7;
-        elseif strcmp(averageType, 'All')
-            averageOrder = 1:runNb;
-            
-        end
-        
-        %% get to workin'
-        % sum the images according to stimulus order across runs
-        for iRun = averageOrder
-            for iVol=1:volumeNb
-                imagesNew(:,:,iVol) = imagesNew(:,:,iVol)+...
-                                    images(:,:,stimOrder(iVol,iRun));
+        if  do.average
+            % find the averaging order
+            if strcmp(averageType, 'Even')
+                averageOrder = 2:2:7;
+            elseif strcmp(averageType, 'Odd')
+                averageOrder = 1:2:7;
+            elseif strcmp(averageType, 'All')
+                averageOrder = 1:runNb;
+
+            end
+
+            %% get to workin'
+            % sum the images according to stimulus order across runs
+            for iRun = averageOrder
+                for iVol=1:volumeNb
+                    imagesNew(:,:,iVol) = imagesNew(:,:,iVol)+...
+                        images(:,:,stimOrder(iVol,iRun));
+                end
+            end
+
+            %normalise to 1
+            imagesNew = imagesNew./max(imagesNew(:));
+        elseif do.stack
+            % instead of averaging, now we will stack the runs
+            % stimOrder is already stacked with 7 runs, each run in one
+            % column% we need to do the same with imagesNew, now it should
+            % be 5x5x160x7 runs 
+            imagesNew = zeros([size(images, 1), size(images, 2), volumeNb, runNb]);
+
+            for iRun = 1:runNb
+                for iVol = 1:volumeNb
+                    imagesNew(:,:,iVol,iRun) = images(:,:,stimOrder(iVol,iRun));
+                end
             end
         end
-        
-        %normalise to 1
-        imagesNew = imagesNew./max(imagesNew(:));
+
         
         % visualisation
         if visualise
             figure;
-            for iVol = 1:volumeNb
-                imagesc(imagesNew(:,:,iVol), [0 1]);
-                drawnow;
-                WaitSecs(0.1)
+            if do.stack
+                for iRun = 1:runNb
+                    for iVol = 1:volumeNb
+                        imagesc(imagesNew(:,:,iVol,iRun), [0 1]);
+                        drawnow;
+                        WaitSecs(0.1)
+                    end
+                end
+            else
+                for iVol = 1:volumeNb
+                    imagesc(imagesNew(:,:,iVol), [0 1]);
+                    drawnow;
+                    WaitSecs(0.1)
+                end
             end
         end
         
-        % save averagd images
+        % save averaged or stacked images
         images = imagesNew;
-        save(fullfile(mainpath,'Stimuli',['images_pRF_average', averageType]),'images');
+        if do.stack
+            saveType = 'stacked';
+        else
+            saveType = ['average',averageType];
+        end
+        save(fullfile(mainpath,'Stimuli',['images_pRF_', saveType]),'images');
         
         % not sure if we need original_stimulus
         original_stimulus.images = images;
@@ -186,11 +219,15 @@ switch action
         %stimulus
         % averaging params means just save the same params in mrVista output
         % structure - from 1:totVolumes in column
-        stimulus.seq=(1:volumeNb)';
+        if do.stack
+            stimulus.seq = stimOrder;
+        else
+            stimulus.seq=(1:volumeNb)';
+        end
         stimulus.seqtiming = seqTiming;
         
         % save 
-        save(fullfile(mainpath,'Stimuli',['params_pRF_average',averageType]), ...
+        save(fullfile(mainpath,'Stimuli',['params_pRF_', saveType]), ...
                         'stimulus', 'params', 'original_stimulus');
        
 end

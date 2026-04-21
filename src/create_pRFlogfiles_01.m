@@ -15,11 +15,14 @@ function create_pRFlogfiles_01(action)
 % cb 07.12.2021
 % general edit + replacing sphere with a grid of 5x5x160 grid
 
+% cb 21.04.2026
+% adding sphere with a grid of 7 runs x 5x5x160 grid
+
 %% set parameters
-subject = 'DaCe';
+subject = 'AnTo';
 group = 'SC';
 
-data = '/Volumes/extreme/Cerens_files/fMRI/Processed/Spatio_pRF/';
+data = '/Volumes/extreme/Cerens_files/fMRI/Spatiotopy_pRF/';
 mainpath = fullfile(data,group,subject);
 
 gap = 12.5; % in seconds
@@ -52,6 +55,7 @@ switch action
             
             % creating stimulus order (1:8 labeling with zeros indicating
             % gaps)
+            % last 0 is due to the end delay
             stimOrder = [tempArray; stimulusArrayWithZeros(97:end); zeroArray; 0]; %#ok<NASGU>
             
             % save
@@ -216,7 +220,7 @@ switch action
             
             % save as pRF analysis would like to have
             images = stimImg;
-            newMatFile = 'images_pRF';
+            newMatFile = 'images_pRF_21042026';
             save(fullfile(mainpath, 'Stimuli',newMatFile),'images');
             
         end
