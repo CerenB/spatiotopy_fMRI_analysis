@@ -13,15 +13,15 @@ function create_pRFparams_02(action)
 % CB 21.04.2026 add stacking runs option (action = 2)
 
 %% set the paths
-subject = 'AnTo';
-group = 'SC';
+subject = 'SaFr'; % DaCe, DaZo; SaFr, SaKo
+group = 'EB';
 data = '/Volumes/extreme/Cerens_files/fMRI/Spatiotopy_pRF/';
 mainpath = fullfile(data,group,subject);
 
 %% averageAllRun, averageOddRun, averageEvenRun
-do.average = 0;
-averageType = 'Odd'; %'Even', 'Odd', 'All', 'stacked'
-do.stack = 1;
+do.average = 1;
+averageType = 'All'; %'Even', 'Odd', 'All', 'stacked'
+do.stack = 0;
 
 % average across runs, or even-odd runs?
 runNb = 7; % DaZo has 8 runs
@@ -45,7 +45,7 @@ switch action
         for iRun = 1:runNb
             
             % load images
-            matFileName = 'images_pRF_21042026';
+            matFileName = 'images_pRF';
             load(fullfile(mainpath,'Stimuli',matFileName), 'images');
             
             % save images into original_stimulus

@@ -19,8 +19,8 @@ function create_pRFlogfiles_01(action)
 % adding sphere with a grid of 7 runs x 5x5x160 grid
 
 %% set parameters
-subject = 'AnTo';
-group = 'SC';
+subject = 'SaFr';
+group = 'EB';
 
 data = '/Volumes/extreme/Cerens_files/fMRI/Spatiotopy_pRF/';
 mainpath = fullfile(data,group,subject);
@@ -220,7 +220,7 @@ switch action
             
             % save as pRF analysis would like to have
             images = stimImg;
-            newMatFile = 'images_pRF_21042026';
+            newMatFile = 'images_pRF';
             save(fullfile(mainpath, 'Stimuli',newMatFile),'images');
             
         end
