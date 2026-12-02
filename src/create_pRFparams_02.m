@@ -1,235 +1,245 @@
 function create_pRFparams_02(action)
-
-% action == 1 prepares 1 averaged images.mat and params.mat files for each run 
+%% CB 18.10.2018 makes params.mat file for the pRF analysis
+% CB 07.12.2021 general edit on
+% CB 21.04.2026 add stacking runs option (action = 2)
+%
+% action == 1 prepares 1 averaged images.mat and params.mat files for each run
 % action == 2 prepares params/stimulus.seq for average runs
 
-% go back to examplar params:
-% cd('/Users/cerenbattal/Dropbox/Cerens_files/scripts/spatiotopy_code');
-% load('params_SSD_new.mat');
-% load('images_SSD_new.mat');
-
-% CB 18.10.2018 makes params.mat file for the pRF analysis
-% CB 07.12.2021 general edit on 
-% CB 21.04.2026 add stacking runs option (action = 2)
-
 %% set the paths
-subject = 'DaZo'; % DaCe, DaZo; SaFr, SaKo
+subject = 'DaZo';
 group = 'SC';
 data = '/Volumes/extreme/Cerens_files/fMRI/Spatiotopy_pRF/';
-mainpath = fullfile(data,group,subject);
+mainpath = fullfile(data, group, subject);
 
-%% averageAllRun, averageOddRun, averageEvenRun
+%% configuration
 do.average = 0;
-averageType = 'stacked'; %'Even', 'Odd', 'All', 'stacked'
+averageType = 'stacked';
 do.stack = 1;
-
-% average across runs, or even-odd runs?
-runNb = 8; % DaZo has 8 runs
-
-%% timing parameters
+runNb = 8;
 tr = 2.5;
 frameperiod = tr;
 seqTiming = 0:2.5:398;
-        
-% putting blank frames (e.g. frame#160) for 1-back response task
-labelForResponse = 0; 
-% visualise the stimulus space?
+labelForResponse = 0;
 visualise = 0;
 
-%% let's start
+%% dispatch to action handler
 switch action
-    
-    % create individual params(stimulus.seq) file by looking at logfiles
-    case 1
-        
-        for iRun = 1:runNb
-            
-            % load images
-            matFileName = 'images_pRF';
-            load(fullfile(mainpath,'Stimuli',matFileName), 'images');
-            
-            % save images into original_stimulus
-            original_stimulus.images = images; %#ok<NODEF>
-            
-            % could be inserted 163, it is set to 160
-            % later on these 3 images/frame is discarded in mrVista
-            % preprocessing
-            matFileName = [subject,'_logfile', num2str(iRun)];
-            load(fullfile(mainpath, 'logfiles',matFileName),'stimOrder');
-
-            % read from logfile how the stim was presented
-            frames = stimOrder;
-            
-            % replace zeros with label 9
-            % images(:,:,9) would be with zeros
-            frames(frames == 0) = 9;
-            
-            % mini-check point to assign response/button press to number 160
-            % 160 corresponds to "blank/zero image" in images.mat
-            % we we label button press to "zero image".
-            if labelForResponse == 1
-                
-                for iStim = 3:160
-                    
-                    if stimOrder(iStim) == stimOrder(iStim-2) && stimOrder(iStim)~=9
-                        frames(iStim) = 9;
-                    end
-                end
-                
-            end
-            
-            % timing
-            original_stimulus.seqtiming = seqTiming;
-            original_stimulus.seq = frames;
-            
-            % params
-            params.tr = tr;
-            params.frameperiod = frameperiod;
-            
-            % stimulus
-            % cmap
-            load(fullfile(mainpath, 'Stimuli','cmap'),'cmap');
-            stimulus.cmap = cmap;
-            stimulus.seq = frames;
-            stimulus.seqtiming = seqTiming;
-            
-            %% save files
-            if labelForResponse == 1
-                newMatFile = ['params_tr_run', num2str(iRun),'_response.mat'];
-            else
-                newMatFile = ['params_tr_run', num2str(iRun),'.mat'];
-            end
-            save(fullfile(mainpath, 'Stimuli',newMatFile), 'original_stimulus', 'params','stimulus');
-            
-            % visualisation
-            figure; plot(stimulus.seq)
-            
-            %             for i = 1:160
-            %                     figure(100);
-            %                     imagesc(images(:,:,seq(i)));
-            %                     colormap gray
-            %                     axis square
-            %                     drawnow
-            %                     pause(.5)
-            %             end
-            
-        end
-        
-
-        % create averaged images according to the individual params(stimulus.seq)
-    case 2
-        
-        %% load or predefine stuff
-        volumeNb = 160;
-
-        % load the images
-        load(fullfile(mainpath,'Stimuli', 'images_pRF.mat'), 'images');
-        
-        % preallocate new images
-        imagesNew = zeros([size(images, 1), size(images, 2), volumeNb]);
-        
-        % loading image order == params (stimulus.seq)
-        for iRun = 1:runNb
-            
-            matFileName =  ['params_tr_run',num2str(iRun)];
-            temp = load(fullfile(mainpath,'Stimuli', matFileName), 'stimulus');
-            
-            % load stimuli order across runs
-            stimOrder(:, iRun) = temp.stimulus.seq;
-        end
-        
-        if  do.average
-            % find the averaging order
-            if strcmp(averageType, 'Even')
-                averageOrder = 2:2:7;
-            elseif strcmp(averageType, 'Odd')
-                averageOrder = 1:2:7;
-            elseif strcmp(averageType, 'All')
-                averageOrder = 1:runNb;
-
-            end
-
-            %% get to workin'
-            % sum the images according to stimulus order across runs
-            for iRun = averageOrder
-                for iVol=1:volumeNb
-                    imagesNew(:,:,iVol) = imagesNew(:,:,iVol)+...
-                        images(:,:,stimOrder(iVol,iRun));
-                end
-            end
-
-            %normalise to 1
-            imagesNew = imagesNew./max(imagesNew(:));
-        elseif do.stack
-            % instead of averaging, now we will stack the runs
-            % stimOrder is already stacked with 7 runs, each run in one
-            % column% we need to do the same with imagesNew, now it should
-            % be 5x5x160x7 runs 
-            imagesNew = zeros([size(images, 1), size(images, 2), volumeNb, runNb]);
-
-            for iRun = 1:runNb
-                for iVol = 1:volumeNb
-                    imagesNew(:,:,iVol,iRun) = images(:,:,stimOrder(iVol,iRun));
-                end
-            end
-        end
-
-        
-        % visualisation
-        if visualise
-            figure;
-            if do.stack
-                for iRun = 1:runNb
-                    for iVol = 1:volumeNb
-                        imagesc(imagesNew(:,:,iVol,iRun), [0 1]);
-                        drawnow;
-                        WaitSecs(0.1)
-                    end
-                end
-            else
-                for iVol = 1:volumeNb
-                    imagesc(imagesNew(:,:,iVol), [0 1]);
-                    drawnow;
-                    WaitSecs(0.1)
-                end
-            end
-        end
-        
-        % save averaged or stacked images
-        images = imagesNew;
-        if do.stack
-            saveType = 'stacked';
-        else
-            saveType = ['average',averageType];
-        end
-        save(fullfile(mainpath,'Stimuli',['images_pRF_', saveType]),'images');
-        
-        % not sure if we need original_stimulus
-        original_stimulus.images = images;
-        original_stimulus.seqtiming = seqTiming;
-        
-        % params
-        params.tr = tr;
-        params.frameperiod = frameperiod;
-        
-        % cmap
-        load(fullfile(mainpath, 'Stimuli','cmap'),'cmap');
-        stimulus.cmap = cmap;
-        
-        %stimulus
-        % averaging params means just save the same params in mrVista output
-        % structure - from 1:totVolumes in column
-        if do.stack
-            stimulus.seq = stimOrder;
-        else
-            stimulus.seq=(1:volumeNb)';
-        end
-        stimulus.seqtiming = seqTiming;
-        
-        % save 
-        save(fullfile(mainpath,'Stimuli',['params_pRF_', saveType]), ...
-                        'stimulus', 'params', 'original_stimulus');
-       
+  case 1
+    processAction1(mainpath, subject, runNb, seqTiming, tr, frameperiod, labelForResponse);
+  case 2
+    processAction2(mainpath, subject, runNb, do, averageType, seqTiming, tr, frameperiod, visualise);
 end
+
+end
+
+function processAction1(mainpath, subject, runNb, seqTiming, tr, frameperiod, labelForResponse)
+%% Create individual params/stimulus.seq files from logfiles
+% For each run: load stimulus images and logfile, replace zeros with blank label (9),
+% optionally apply 1-back response task labeling, and save params.mat with timing
+
+for iRun = 1:runNb
+  % Load stimulus images for this run
+  matFileName = 'images_pRF';
+  load(fullfile(mainpath, 'Stimuli', matFileName), 'images');
+  original_stimulus.images = images;
+  
+  % Load stimulus order from logfile
+  matFileName = [subject, '_logfile', num2str(iRun)];
+  load(fullfile(mainpath, 'logfiles', matFileName), 'stimOrder');
+  
+  % Replace zeros (gaps) with label 9 (blank/zero image)
+  frames = stimOrder;
+  frames(frames == 0) = 9;
+  
+  % Apply 1-back response task labeling if enabled:
+  % labels matching responses (same stim 2 frames apart) as blank
+  if labelForResponse
+    frames = applyResponseLabeling(stimOrder, frames);
+  end
+  
+  % prepare stimulus and params structures
+  original_stimulus.seqtiming = seqTiming;
+  original_stimulus.seq = frames;
+  
+  params.tr = tr;
+  params.frameperiod = frameperiod;
+  
+  load(fullfile(mainpath, 'Stimuli', 'cmap'), 'cmap');
+  stimulus.cmap = cmap;
+  stimulus.seq = frames;
+  stimulus.seqtiming = seqTiming;
+  
+  % save with appropriate filename
+  saveName = getSaveNameAction1(subject, iRun, labelForResponse);
+  save(fullfile(mainpath, 'Stimuli', saveName), 'original_stimulus', 'params', 'stimulus');
+  
+  % visualisation
+  figure;
+  plot(stimulus.seq);
+end
+
+end
+
+function frames = applyResponseLabeling(stimOrder, frames)
+%% label button presses to frame 9 (zero image)
+
+for iStim = 3:160
+  if stimOrder(iStim) == stimOrder(iStim - 2) && stimOrder(iStim) ~= 9
+    frames(iStim) = 9;
+  end
+end
+
+end
+
+function saveName = getSaveNameAction1(subject, iRun, labelForResponse)
+%% generate save filename with optional response suffix
+
+if labelForResponse
+  saveName = ['params_tr_run', num2str(iRun), '_response.mat'];
+else
+  saveName = ['params_tr_run', num2str(iRun), '.mat'];
+end
+
+end
+
+function processAction2(mainpath, subject, runNb, do, averageType, seqTiming, tr, frameperiod, visualise)
+%% Create averaged/stacked images from individual run params
+% Loads stimulus orders from each run's params file, then either:
+% - averages images across selected runs (Even/Odd/All), or
+% - stacks all runs into a 4D array (runNb x volumeNb dims)
+
+volumeNb = 160;
+
+% Load images and collect stimulus order from all runs
+load(fullfile(mainpath, 'Stimuli', 'images_pRF.mat'), 'images');
+stimOrder = loadStimulusOrderAllRuns(mainpath, runNb);
+
+% Process images based on mode
+if do.average
+  % Average across selected runs (Even/Odd/All)
+  imagesNew = processAverageImages(images, stimOrder, volumeNb, averageType, runNb);
+  saveType = ['average', averageType];
+elseif do.stack
+  % Stack all runs into 4D array: images(x, y, volume, run)
+  imagesNew = processStackedImages(images, stimOrder, volumeNb, runNb);
+  saveType = 'stacked';
+end
+
+% Visualize if requested
+if visualise
+  visualizeImages(imagesNew, volumeNb, do);
+end
+
+% Save processed images and params
+saveProcessedImages(mainpath, imagesNew, stimOrder, saveType, seqTiming, tr, frameperiod, do, volumeNb);
+
+end
+
+function stimOrder = loadStimulusOrderAllRuns(mainpath, runNb)
+%% load stimulus order from all individual run params
+
+for iRun = 1:runNb
+  matFileName = ['params_tr_run', num2str(iRun)];
+  temp = load(fullfile(mainpath, 'Stimuli', matFileName), 'stimulus');
+  stimOrder(:, iRun) = temp.stimulus.seq;
+end
+
+end
+
+function imagesNew = processAverageImages(images, stimOrder, volumeNb, averageType, runNb)
+%% average images across selected runs
+
+averageOrder = getAveragingOrder(averageType, runNb);
+imagesNew = zeros([size(images, 1), size(images, 2), volumeNb]);
+
+for iRun = averageOrder
+  for iVol = 1:volumeNb
+    imagesNew(:, :, iVol) = imagesNew(:, :, iVol) + images(:, :, stimOrder(iVol, iRun));
+  end
+end
+
+imagesNew = imagesNew / max(imagesNew(:));
+
+end
+
+function averageOrder = getAveragingOrder(averageType, runNb)
+%% get run indices for averaging
+
+switch averageType
+  case 'Even'
+    averageOrder = 2:2:7;
+  case 'Odd'
+    averageOrder = 1:2:7;
+  case 'All'
+    averageOrder = 1:runNb;
+  otherwise
+    averageOrder = 1:runNb;
+end
+
+end
+
+function imagesNew = processStackedImages(images, stimOrder, volumeNb, runNb)
+%% stack images from all runs into 4D array
+
+imagesNew = zeros([size(images, 1), size(images, 2), volumeNb, runNb]);
+
+for iRun = 1:runNb
+  for iVol = 1:volumeNb
+    imagesNew(:, :, iVol, iRun) = images(:, :, stimOrder(iVol, iRun));
+  end
+end
+
+end
+
+function visualizeImages(imagesNew, volumeNb, do)
+%% display images sequentially
+
+figure;
+
+if do.stack
+  [nx, ny, nz, nr] = size(imagesNew);
+  for iRun = 1:nr
+    for iVol = 1:volumeNb
+      imagesc(imagesNew(:, :, iVol, iRun), [0 1]);
+      drawnow;
+      WaitSecs(0.1);
+    end
+  end
+else
+  for iVol = 1:volumeNb
+    imagesc(imagesNew(:, :, iVol), [0 1]);
+    drawnow;
+    WaitSecs(0.1);
+  end
+end
+
+end
+
+function saveProcessedImages(mainpath, imagesNew, stimOrder, saveType, seqTiming, tr, frameperiod, do, volumeNb)
+%% save processed images and params
+
+images = imagesNew;
+save(fullfile(mainpath, 'Stimuli', ['images_pRF_', saveType]), 'images');
+
+original_stimulus.images = images;
+original_stimulus.seqtiming = seqTiming;
+
+params.tr = tr;
+params.frameperiod = frameperiod;
+
+load(fullfile(mainpath, 'Stimuli', 'cmap'), 'cmap');
+stimulus.cmap = cmap;
+
+if do.stack
+  stimulus.seq = stimOrder;
+else
+  stimulus.seq = (1:volumeNb)';
+end
+
+stimulus.seqtiming = seqTiming;
+
+save(fullfile(mainpath, 'Stimuli', ['params_pRF_', saveType]), ...
+     'stimulus', 'params', 'original_stimulus');
 
 end

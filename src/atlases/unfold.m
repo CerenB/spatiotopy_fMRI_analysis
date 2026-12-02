@@ -1,142 +1,187 @@
-function unfold(SC,varargin)
+function unfold(SC, varargin)
 %UNFOLD Unfolds a structure.
-%   UNFOLD(SC) displays the content of a variable. If SC is a structure it
-%   recursively shows the name of SC and the fieldnames of SC and their
-%   contents. If SC is a cell arraythe contents of each cell are displayed.
-%   It uses the caller's workspace variable name as the name of SC. 
+%   UNFOLD(SC) displays the content of a variable recursively.
 %   UNFOLD(SC,NAME) uses NAME as the name of SC.
-%   UNFOLD(SC,SHOW) If SHOW is false only the fieldnames and their sizes
-%   are  shown, if SHOW is true the contents are shown also.
-%   UNFOLD(SC,NAME,SHOW)
+%   UNFOLD(SC,SHOW) If SHOW is false only fieldnames/sizes shown.
+%   UNFOLD(SC,NAME,SHOW) Combines NAME and SHOW parameters.
+%
+% R.F. Tap: 15-6-2005, 7-12-2005, 5-1-2006, 3-4-2006
 
-%R.F. Tap
-%15-6-2005, 7-12-2005, 5-1-2006, 3-4-2006
-
-% check input
-switch nargin
-    case 1
-        Name = inputname(1);
-        show = true;
-    case 2
-        if islogical(varargin{1})
-            Name = inputname(1);
-            show = varargin{1};
-        elseif ischar(varargin{1})
-            Name = varargin{1};
-            show = true;
-        else
-            error('Second input argument must be a string or a logical')
-        end
-    case 3
-        if ischar(varargin{1})
-            if islogical(varargin{2})
-                Name = varargin{1};
-                show = varargin{2};
-            else
-                error('Third input argument must be a logical')
-            end
-        else
-            error('Second input argument must be a string')
-        end
-    otherwise
-        error('Invalid number of input arguments')
-end
-
+[Name, show] = parseInputs(SC, varargin);
 
 if isstruct(SC)
-    %number of elements to be displayed
-    NS = numel(SC);
-    if show
-        hmax = NS;
-    else
-        hmax = min(1,NS);
-    end
-
-    %recursively display structure including fieldnames
-    for h=1:hmax
-        F = fieldnames(SC(h));
-        NF = length(F);
-        for i=1:NF
-            if NS>1
-                siz = size(SC);
-                if show
-                    Namei = [Name '(' ind2str(siz,h) ').' F{i}];
-                else
-                    Namei = [Name '(' ind2str(siz,NS) ').'  F{i}];
-                end
-            else
-                Namei = [Name '.' F{i}];
-            end
-            if isstruct(SC(h).(F{i}))
-                unfold(SC(h).(F{i}),Namei,show);
-            else
-                if iscell(SC(h).(F{i}))
-                    siz = size(SC(h).(F{i}));
-                    NC = numel(SC(h).(F{i}));
-                    if show
-                        jmax = NC;
-                    else
-                        jmax = 1;
-                    end
-                    for j=1:jmax
-                        if show
-                            Namej = [Namei '{' ind2str(siz,j) '}'];
-                        else
-                            Namej = [Namei '{' ind2str(siz,NC) '}'];
-                        end
-                        disp(Namej)
-                        if show
-                            disp(SC(h).(F{i}){j})
-                        end
-                    end
-                else
-                    disp(Namei)
-                    if show
-                        disp(SC(h).(F{i}))
-                    end
-                end
-            end
-        end
-    end
+  unfoldStruct(SC, Name, show);
 elseif iscell(SC)
-    %recursively display cell
-    siz = size(SC);
-    for i=1:numel(SC)
-        Namei = [Name '{' ind2str(siz,i) '}'];
-        unfold(SC{i},Namei,show);
-    end
+  unfoldCell(SC, Name, show);
 else
-    disp(Name)
-    if show
-        disp(SC)
-    end
+  disp(Name);
+  if show
+    disp(SC);
+  end
 end
 
+end
 
-%local functions
-%--------------------------------------------------------------------------
-function str = ind2str(siz,ndx)
+function [Name, show] = parseInputs(SC, varargin)
+%% Parse and validate input arguments
+
+switch nargin - 1
+  case 0
+    Name = inputname(1);
+    show = true;
+  case 1
+    [Name, show] = parseOneArg(varargin{1});
+  case 2
+    [Name, show] = parseTwoArgs(varargin{1}, varargin{2});
+  otherwise
+    error('Invalid number of input arguments');
+end
+
+end
+
+function [Name, show] = parseOneArg(arg1)
+%% Parse single optional argument
+
+if islogical(arg1)
+  Name = inputname(1);
+  show = arg1;
+elseif ischar(arg1)
+  Name = arg1;
+  show = true;
+else
+  error('Second input argument must be a string or a logical');
+end
+
+end
+
+function [Name, show] = parseTwoArgs(arg1, arg2)
+%% Parse two optional arguments
+
+if ~ischar(arg1)
+  error('Second input argument must be a string');
+end
+if ~islogical(arg2)
+  error('Third input argument must be a logical');
+end
+
+Name = arg1;
+show = arg2;
+
+end
+
+function unfoldStruct(SC, Name, show)
+%% Recursively display structure with optional details
+% Iterates through each element of structure array SC.
+% For each field, checks if it contains: substruct (recurse), cell (unfold),
+% or scalar/array data (display). Formats names with indices for arrays.
+
+NS = numel(SC);
+hmax = ifthenelse(show, NS, min(1, NS));
+
+for h = 1:hmax
+  F = fieldnames(SC(h));
+  NF = length(F);
+  
+  for i = 1:NF
+    Namei = getStructFieldName(Name, SC, h, F{i}, NS, show);
+    
+    if isstruct(SC(h).(F{i}))
+      % Recursively unfold nested structure
+      unfold(SC(h).(F{i}), Namei, show);
+    elseif iscell(SC(h).(F{i}))
+      % Unfold cell array contents
+      unfoldCellField(SC(h).(F{i}), Namei, show);
+    else
+      % Display scalar/array data
+      disp(Namei);
+      if show
+        disp(SC(h).(F{i}));
+      end
+    end
+  end
+end
+
+end
+
+function Namei = getStructFieldName(Name, SC, h, field, NS, show)
+%% Generate field name string for display
+
+if NS > 1
+  siz = size(SC);
+  Namei = [Name '(' ind2str(siz, h) ').' field];
+else
+  Namei = [Name '.' field];
+end
+
+end
+
+function unfoldCellField(cellField, Name, show)
+%% Display cell array contents
+% Iterates through cell array elements. If show=true, displays all.
+% If show=false, displays only dimensions and structure.
+
+siz = size(cellField);
+NC = numel(cellField);
+jmax = ifthenelse(show, NC, 1);
+
+for j = 1:jmax
+  Namej = [Name '{' ind2str(siz, j) '}'];
+  disp(Namej);
+  if show
+    disp(cellField{j});
+  end
+end
+
+end
+
+function unfoldCell(SC, Name, show)
+%% Recursively display cell array
+
+siz = size(SC);
+for i = 1:numel(SC)
+  Namei = [Name '{' ind2str(siz, i) '}'];
+  unfold(SC{i}, Namei, show);
+end
+
+end
+
+function result = ifthenelse(condition, trueVal, falseVal)
+%% Simple ternary operator
+
+if condition
+  result = trueVal;
+else
+  result = falseVal;
+end
+
+end
+
+function str = ind2str(siz, ndx)
+%% Convert index to subscript string
 
 n = length(siz);
-%treat vectors and scalars correctly
-if n==2
-    if siz(1)==1
-        siz = siz(2);
-        n = 1;
-    elseif siz(2)==1
-        siz = siz(1);
-        n = 1;
-    end
+if n == 2
+  if siz(1) == 1
+    siz = siz(2);
+    n = 1;
+  elseif siz(2) == 1
+    siz = siz(1);
+    n = 1;
+  end
 end
-k = [1 cumprod(siz(1:end-1))];
+
+k = [1 cumprod(siz(1:end - 1))];
 ndx = ndx - 1;
 str = '';
-for i = n:-1:1,
-    v = floor(ndx/k(i))+1;
-    if i==n
-        str = num2str(v);
-    else
-        str = [num2str(v) ',' str];
-    end
-    ndx = rem(ndx,k(i));
+
+for i = n:-1:1
+  v = floor(ndx / k(i)) + 1;
+  if i == n
+    str = num2str(v);
+  else
+    str = [num2str(v) ',' str];
+  end
+  ndx = rem(ndx, k(i));
+end
+
 end
