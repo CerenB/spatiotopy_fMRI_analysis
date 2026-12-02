@@ -51,7 +51,7 @@ figure; plot(modelAverages{1}.x0(roiInds{4} & veAverages>0.3), modelAverages{1}.
 
 %% under construction...
 roiMatrix=zeros(size(roiInds{4} & veAverages>0.3));
-roiMatrix=zeros(size(modelAverages{1}.x0);
+roiMatrix=zeros(size(modelAverages{1}.x0));
 roiMatrix=zeros(size(modelAverages{1}.x0));
 roiMatrix(roiInds{4})=1;
 figure; plot(modelAverages{1}.x0(roiMatrix & veAverages>0.3), modelAverages{1}.y0(roiMatrix & veAverages>0.3),'.')
