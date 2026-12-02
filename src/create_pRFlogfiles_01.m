@@ -19,15 +19,15 @@ function create_pRFlogfiles_01(action)
 % adding sphere with a grid of 7 runs x 5x5x160 grid
 
 %% set parameters
-subject = 'SaFr';
-group = 'EB';
+subject = 'DaZo';
+group = 'SC';
 
 data = '/Volumes/extreme/Cerens_files/fMRI/Spatiotopy_pRF/';
 mainpath = fullfile(data,group,subject);
 
 gap = 12.5; % in seconds
 TR = 2.5; % in seconds
-runNb = 7;
+runNb = 8; % Dazo has 8 runs
 
 % stimuli type = 1, it's circular
 % stimuli type = 2, it's one point in the grid
